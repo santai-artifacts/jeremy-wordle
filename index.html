@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hangman</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1420;
+    --bg-soft: #171d2e;
+    --surface: #1d2436;
+    --surface-2: #252d42;
+    --line: #313a54;
+    --text: #e7ecf5;
+    --muted: #8b95ad;
+    --accent: #6ee7b7;
+    --accent-2: #5eead4;
+    --danger: #fb7185;
+    --warn: #fbbf24;
+    --shadow: 0 18px 50px -20px rgba(0,0,0,.7);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 80% -10%, #1b2540 0%, transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, #1a2b2a 0%, transparent 55%),
+      var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .game {
+    width: 100%;
+    max-width: 760px;
+    background: linear-gradient(180deg, var(--surface) 0%, var(--bg-soft) 100%);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    box-shadow: var(--shadow);
+    padding: 32px;
+    display: grid;
+    gap: 24px;
+  }
+
+  header { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 28px;
+    letter-spacing: -0.02em;
+  }
+  .brand .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px var(--accent); }
+
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+  .chip {
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 13px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .chip b { color: var(--text); font-weight: 600; }
+
+  .stage { display: grid; grid-template-columns: 200px 1fr; gap: 24px; align-items: center; }
+  @media (max-width: 560px) { .stage { grid-template-columns: 1fr; } }
+
+  .gallows { display: flex; justify-content: center; }
+  .gallows svg { width: 100%; max-width: 190px; height: auto; }
+  .gallows .frame { stroke: var(--line); stroke-width: 6; stroke-linecap: round; fill: none; }
+  .gallows .person {
+    stroke: var(--danger); stroke-width: 5; stroke-linecap: round; fill: none;
+    stroke-dasharray: 200; stroke-dashoffset: 200;
+    transition: stroke-dashoffset .5s ease;
+  }
+  .gallows .person.show { stroke-dashoffset: 0; }
+  .gallows .person.head { fill: none; }
+
+  .panel { display: grid; gap: 16px; }
+  .category {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .14em;
+    color: var(--accent-2); font-weight: 600;
+  }
+  .hint { font-size: 14px; color: var(--muted); line-height: 1.5; }
+
+  .word {
+    display: flex; flex-wrap: wrap; gap: 8px 10px;
+  }
+  .slot {
+    min-width: 30px;
+    font-family: 'Fraunces', serif;
+    font-size: 30px;
+    font-weight: 600;
+    text-align: center;
+    border-bottom: 3px solid var(--line);
+    padding-bottom: 4px;
+    color: var(--text);
+    text-transform: uppercase;
+  }
+  .slot.space { border: none; min-width: 14px; }
+  .slot.revealed { animation: pop .3s ease; }
+  .slot.miss { color: var(--danger); border-color: var(--danger); }
+  @keyframes pop { 0% { transform: translateY(6px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+
+  .keyboard { display: grid; gap: 8px; }
+  .krow { display: flex; gap: 8px; justify-content: center; }
+  .key {
+    flex: 1 1 0;
+    max-width: 46px;
+    aspect-ratio: 1 / 1.08;
+    border-radius: 11px;
+    border: 1px solid var(--line);
+    background: var(--surface-2);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .08s ease, background .15s ease, border-color .15s ease, opacity .2s;
+    text-transform: uppercase;
+  }
+  .key:hover:not(:disabled) { background: #2c3650; transform: translateY(-2px); border-color: var(--accent-2); }
+  .key:active:not(:disabled) { transform: translateY(0); }
+  .key:disabled { cursor: default; opacity: .9; }
+  .key.hit { background: rgba(110,231,183,.16); border-color: var(--accent); color: var(--accent); }
+  .key.wrong { background: rgba(251,113,133,.14); border-color: var(--danger); color: var(--danger); opacity: .6; }
+  .key:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+  .footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .lives { display: flex; gap: 6px; align-items: center; }
+  .heart { font-size: 18px; filter: grayscale(0); transition: opacity .3s, transform .3s; }
+  .heart.lost { opacity: .22; transform: scale(.8); filter: grayscale(1); }
+
+  .btn {
+    font-family: inherit; font-weight: 600; font-size: 14px;
+    padding: 11px 20px; border-radius: 12px; cursor: pointer;
+    border: 1px solid transparent; transition: transform .1s, background .2s, box-shadow .2s;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-primary { background: var(--accent); color: #06281d; box-shadow: 0 8px 20px -8px var(--accent); }
+  .btn-primary:hover { background: var(--accent-2); }
+  .btn-ghost { background: transparent; border-color: var(--line); color: var(--muted); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+
+  /* Overlay */
+  .overlay {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(8,11,18,.72); backdrop-filter: blur(6px); padding: 24px; z-index: 20;
+  }
+  .overlay.show { display: flex; animation: fade .3s ease; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .modal {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 20px;
+    padding: 34px; max-width: 420px; width: 100%; text-align: center; box-shadow: var(--shadow);
+    animation: rise .35s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes rise { from { transform: translateY(20px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+  .modal .emoji { font-size: 54px; }
+  .modal h2 { font-family: 'Fraunces', serif; font-size: 30px; margin: 10px 0 6px; }
+  .modal p { color: var(--muted); margin-bottom: 6px; line-height: 1.5; }
+  .modal .answer { color: var(--text); font-weight: 600; }
+  .modal .actions { margin-top: 22px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <main class="game" aria-live="polite">
+    <header>
+      <div class="brand"><span class="dot"></span><h1>Hangman</h1></div>
+      <div class="stats">
+        <span class="chip">Score <b id="score">0</b></span>
+        <span class="chip">Streak <b id="streak">0</b></span>
+        <span class="chip">Best <b id="best">0</b></span>
+      </div>
+    </header>
+
+    <section class="stage">
+      <div class="gallows" aria-hidden="true">
+        <svg viewBox="0 0 200 220">
+          <!-- gallows frame -->
+          <path class="frame" d="M20 210 H110" />
+          <path class="frame" d="M55 210 V20" />
+          <path class="frame" d="M52 20 H150" />
+          <path class="frame" d="M150 20 V50" />
+          <!-- person -->
+          <circle class="person head" id="p0" cx="150" cy="68" r="18" />
+          <path class="person" id="p1" d="M150 86 V140" />
+          <path class="person" id="p2" d="M150 100 L122 120" />
+          <path class="person" id="p3" d="M150 100 L178 120" />
+          <path class="person" id="p4" d="M150 140 L126 172" />
+          <path class="person" id="p5" d="M150 140 L174 172" />
+        </svg>
+      </div>
+
+      <div class="panel">
+        <div class="category" id="category">Category</div>
+        <p class="hint" id="hint">Hint goes here.</p>
+        <div class="word" id="word" aria-label="word to guess"></div>
+      </div>
+    </section>
+
+    <section class="keyboard" id="keyboard" aria-label="letter keyboard"></section>
+
+    <div class="footer">
+      <div class="lives" id="lives" title="Lives remaining" aria-label="lives remaining"></div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-ghost" id="newWord">New word</button>
+      </div>
+    </div>
+  </main>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <div class="emoji" id="modalEmoji">🎉</div>
+      <h2 id="modalTitle">You got it!</h2>
+      <p id="modalMsg">Nicely done.</p>
+      <p>The word was <span class="answer" id="modalAnswer"></span></p>
+      <div class="actions">
+        <button class="btn btn-primary" id="playAgain">Play again</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const WORDS = [
+    { word: "javascript", category: "Programming", hint: "The language that runs in every browser." },
+    { word: "umbrella", category: "Objects", hint: "Your best friend on a rainy day." },
+    { word: "galaxy", category: "Space", hint: "A vast system of stars, gas, and dust." },
+    { word: "avocado", category: "Food", hint: "Green, creamy, and great on toast." },
+    { word: "penguin", category: "Animals", hint: "A flightless bird that loves the cold." },
+    { word: "volcano", category: "Nature", hint: "It erupts with molten rock." },
+    { word: "keyboard", category: "Objects", hint: "You're probably using one right now." },
+    { word: "hurricane", category: "Weather", hint: "A powerful spinning storm." },
+    { word: "telescope", category: "Science", hint: "It brings distant things closer." },
+    { word: "chocolate", category: "Food", hint: "Sweet treat made from cacao." },
+    { word: "kangaroo", category: "Animals", hint: "An Australian hopper with a pouch." },
+    { word: "lighthouse", category: "Places", hint: "It guides ships home at night." },
+    { word: "saxophone", category: "Music", hint: "A brass instrument with a smooth jazz sound." },
+    { word: "butterfly", category: "Animals", hint: "It starts life as a caterpillar." },
+    { word: "mountain", category: "Nature", hint: "A very large natural elevation." },
+    { word: "diamond", category: "Objects", hint: "The hardest natural material, often worn." },
+    { word: "compass", category: "Objects", hint: "It always points you north." },
+    { word: "pyramid", category: "Places", hint: "Ancient Egyptian monument with a pointed top." },
+    { word: "octopus", category: "Animals", hint: "A sea creature with eight arms." },
+    { word: "rainbow", category: "Nature", hint: "Seven colors arcing across the sky." }
+  ];
+
+  const MAX_WRONG = 6;
+  const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+
+  const els = {
+    word: document.getElementById('word'),
+    keyboard: document.getElementById('keyboard'),
+    category: document.getElementById('category'),
+    hint: document.getElementById('hint'),
+    lives: document.getElementById('lives'),
+    score: document.getElementById('score'),
+    streak: document.getElementById('streak'),
+    best: document.getElementById('best'),
+    overlay: document.getElementById('overlay'),
+    modalEmoji: document.getElementById('modalEmoji'),
+    modalTitle: document.getElementById('modalTitle'),
+    modalMsg: document.getElementById('modalMsg'),
+    modalAnswer: document.getElementById('modalAnswer'),
+  };
+
+  let state = {
+    current: null,
+    guessed: new Set(),
+    wrong: 0,
+    over: false,
+    score: 0,
+    streak: 0,
+    best: 0,
+    bag: [],
+  };
+
+  function drawFromBag() {
+    if (state.bag.length === 0) {
+      state.bag = WORDS.map((_, i) => i);
+      // shuffle
+      for (let i = state.bag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.bag[i], state.bag[j]] = [state.bag[j], state.bag[i]];
+      }
+    }
+    return WORDS[state.bag.pop()];
+  }
+
+  function buildKeyboard() {
+    els.keyboard.innerHTML = '';
+    ROWS.forEach(row => {
+      const rowEl = document.createElement('div');
+      rowEl.className = 'krow';
+      [...row].forEach(letter => {
+        const btn = document.createElement('button');
+        btn.className = 'key';
+        btn.textContent = letter;
+        btn.dataset.letter = letter;
+        btn.addEventListener('click', () => guess(letter));
+        rowEl.appendChild(btn);
+      });
+      els.keyboard.appendChild(rowEl);
+    });
+  }
+
+  function renderWord() {
+    els.word.innerHTML = '';
+    [...state.current.word].forEach(ch => {
+      const slot = document.createElement('span');
+      if (ch === ' ') {
+        slot.className = 'slot space';
+      } else {
+        const has = state.guessed.has(ch);
+        slot.className = 'slot' + (has ? ' revealed' : '');
+        slot.textContent = has ? ch : '';
+      }
+      els.word.appendChild(slot);
+    });
+  }
+
+  function renderLives() {
+    const remaining = MAX_WRONG - state.wrong;
+    els.lives.innerHTML = '';
+    for (let i = 0; i < MAX_WRONG; i++) {
+      const h = document.createElement('span');
+      h.className = 'heart' + (i >= remaining ? ' lost' : '');
+      h.textContent = '❤️';
+      els.lives.appendChild(h);
+    }
+  }
+
+  function renderPerson() {
+    for (let i = 0; i < MAX_WRONG; i++) {
+      document.getElementById('p' + i).classList.toggle('show', i < state.wrong);
+    }
+  }
+
+  function newWord() {
+    state.current = drawFromBag();
+    state.guessed = new Set();
+    state.wrong = 0;
+    state.over = false;
+    els.category.textContent = state.current.category;
+    els.hint.textContent = state.current.hint;
+    document.querySelectorAll('.key').forEach(k => {
+      k.disabled = false;
+      k.classList.remove('hit', 'wrong');
+    });
+    renderWord();
+    renderLives();
+    renderPerson();
+    els.overlay.classList.remove('show');
+  }
+
+  function isWon() {
+    return [...state.current.word].every(ch => ch === ' ' || state.guessed.has(ch));
+  }
+
+  function guess(letter) {
+    if (state.over || state.guessed.has(letter)) return;
+    state.guessed.add(letter);
+    const key = document.querySelector('.key[data-letter="' + letter + '"]');
+    const inWord = state.current.word.includes(letter);
+
+    if (inWord) {
+      key.classList.add('hit');
+      renderWord();
+      if (isWon()) return finish(true);
+    } else {
+      key.classList.add('wrong');
+      state.wrong++;
+      renderLives();
+      renderPerson();
+      if (state.wrong >= MAX_WRONG) return finish(false);
+    }
+    if (key) key.disabled = true;
+  }
+
+  function finish(won) {
+    state.over = true;
+    document.querySelectorAll('.key').forEach(k => k.disabled = true);
+
+    if (won) {
+      const gained = 10 + (MAX_WRONG - state.wrong) * 5;
+      state.score += gained;
+      state.streak++;
+      state.best = Math.max(state.best, state.streak);
+      els.modalEmoji.textContent = '🎉';
+      els.modalTitle.textContent = 'You got it!';
+      els.modalMsg.textContent = `+${gained} points · ${MAX_WRONG - state.wrong} lives to spare.`;
+    } else {
+      state.streak = 0;
+      els.modalEmoji.textContent = '💀';
+      els.modalTitle.textContent = 'Game over';
+      els.modalMsg.textContent = 'Out of lives — better luck next round.';
+      // reveal the full word
+      state.guessed = new Set(state.current.word.split(''));
+      renderWord();
+    }
+    els.modalAnswer.textContent = state.current.word.toUpperCase();
+    els.score.textContent = state.score;
+    els.streak.textContent = state.streak;
+    els.best.textContent = state.best;
+    setTimeout(() => els.overlay.classList.add('show'), won ? 450 : 650);
+  }
+
+  document.getElementById('newWord').addEventListener('click', () => {
+    if (!state.over) state.streak = 0; // skipping breaks the streak
+    els.streak.textContent = state.streak;
+    newWord();
+  });
+  document.getElementById('playAgain').addEventListener('click', newWord);
+
+  window.addEventListener('keydown', (e) => {
+    if (els.overlay.classList.contains('show') && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      return newWord();
+    }
+    const k = e.key.toLowerCase();
+    if (/^[a-z]$/.test(k)) guess(k);
+  });
+
+  buildKeyboard();
+  newWord();
+</script>
+</body>
+</html>
